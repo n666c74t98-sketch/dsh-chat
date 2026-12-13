@@ -1,0 +1,13 @@
+# 编译产物
+DSHChat
+*.app
+
+# 凭据与本地状态：绝对不能提交
+.token
+.token.dev
+token.txt
+token.txt.dev
+*.log
+
+# macOS
+.DS_Store
