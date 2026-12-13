@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#)
+[![Download](https://img.shields.io/github/v/release/n666c74t98-sketch/dsh-chat?label=download&color=blue)](https://github.com/n666c74t98-sketch/dsh-chat/releases/latest)
 
 ![screenshot](docs/screenshot.png)
 
@@ -31,6 +32,11 @@
 4. token 存在 UserDefaults，重装或撤销后需重新配对
 
 详细帧格式见插件的 `PROTOCOL.md`。
+
+## 下载安装
+
+不打算自己编译的话，去 [Releases](https://github.com/n666c74t98-sketch/dsh-chat/releases/latest) 下载 `DSHChat-x.y.z.zip`，
+解压后拖进「应用程序」。首次打开若被系统拦截，右键 → 打开。
 
 ## 构建
 
