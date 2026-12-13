@@ -80,6 +80,7 @@ enum Config {
 - 小窗与 DSH 主窗口是**两个独立会话**，上下文不互通
 - token 明文存在 UserDefaults，不是 Keychain
 - 只支持 macOS
+- 客户端固定连 `127.0.0.1`，同机使用；不支持把窗口跑在另一台机器上连过来
 
 ## 目录
 

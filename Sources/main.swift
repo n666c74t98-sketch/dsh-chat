@@ -57,7 +57,14 @@ final class Gateway: NSObject, URLSessionWebSocketDelegate {
     }
 
     func connect(pairCode: String? = nil) {
-        guard let urlStr = publicUrl, let url = URL(string: urlStr) else { return }
+        guard let urlStr = publicUrl else { return }
+        // 本机客户端：一律连回环。配对时拿到的可能是局域网 IP，
+        // 路由器换地址后旧 IP 就失效了（192.168.10.2 → .3 这类）。
+        var url = URL(string: urlStr) ?? URL(string: "ws://127.0.0.1:3081/ws/mobile")!
+        if var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            comps.host = "127.0.0.1"
+            url = comps.url ?? url
+        }
         var req = URLRequest(url: url)
         var protos = ["dsh-mobile-v1"]
         if let code = pairCode {
