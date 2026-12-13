@@ -3,11 +3,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#)
 
+![screenshot](docs/screenshot.png)
+
 一个挂在 macOS 菜单栏上的小聊天窗，用来跟 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的 agent 对话——不用开主窗口。
 
 窗口可以自由拖动、置顶悬浮，`⌥Space` 随时呼出。
 
-![screenshot](docs/screenshot.png)
 
 ## 它是什么
 
