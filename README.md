@@ -17,21 +17,31 @@
 
 需要 macOS 和 DSH 桌面版（0.2.3-alpha.2 上测过）。
 
+**方式一：命令行装（推荐）**
+
 ```bash
-git clone https://github.com/n666c74t98-sketch/dsh-chat.git
+dsh plugin --profile desktop add github:n666c74t98-sketch/dsh-chat
 ```
 
-把仓库目录挂进你的 DSH profile（以 `desktop` 为例）：
+装完重启 DSH。
+
+**方式二：手动挂载**
 
 ```bash
-# 1. 软链进 profile 的 node_modules
+git clone https://github.com/n666c74t98-sketch/dsh-chat.git
 ln -s "$PWD/dsh-chat" ~/.dsh/profiles/desktop/node_modules/dsh-chat-window
-
-# 2. 在 ~/.dsh/profiles/desktop/package.json 的 dsh.profile.bundles 数组里加一项：
-#    "dsh-chat-window"
+# 再在 ~/.dsh/profiles/desktop/package.json 的 dsh.profile.bundles 数组里加一项：
+#   "dsh-chat-window"
 ```
 
 重启 DSH。小窗默认不弹，按 **⌥Space** 呼出，再按收起。
+
+### 它会连到哪个 DSH？
+
+连的就是**你自己**的 DSH——插件跑在你本机的 DSH 进程里，
+调的是内部的会话接口，不需要配对、不需要 token、不需要额外的插件。
+装好重启，按 ⌥Space 就在你的 DSH 里开一个新会话（工作目录和预设可配，见下）。
+换一台电脑再装一次，连的就是那台的 DSH。
 
 ### 用
 
