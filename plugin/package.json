@@ -1,0 +1,12 @@
+{
+  "name": "dsh-chat-window",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "description": "DSH 桌面独立聊天窗口插件：菜单栏常驻，⌥Space 呼出",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

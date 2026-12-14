@@ -1,0 +1,4 @@
+# 挂载声明：把聊天窗插件加进 DSH 配置树
+- insert:
+    - id: chat-window
+      name: 'dsh-chat-window'

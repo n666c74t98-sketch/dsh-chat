@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSH Chat</title>
+<style>
+  :root{
+    --bg:#eaf4ff; --bg2:#ffffff; --line:#cfe3ff; --ink:#26334f; --dim:#7d90b4;
+    --in:#ffffff; --in-ink:#26334f; --me1:#4d9fff; --me2:#8a66ff;
+    --accent:#4d6bfe; --warn:#ff6b7a;
+    --ds:#4d6bfe; --ds2:#2b5bd9; --ds-l:#8fb8ff; --bubble-border:#4d6bfe;
+    --glass:rgba(255,255,255,.72);
+    --bg-top:#cfe7ff; --bg-bottom:#f4faff; --bg-glow:rgba(122,178,255,.55);
+    --bub-bg:rgba(255,255,255,.65); --bub-line:rgba(120,170,240,.45);
+    --ring:rgba(77,107,254,.28); --shadow:0 16px 44px rgba(60,90,160,.20);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#06172e; --bg2:#0a1f3a; --line:#1e3a5f; --ink:#e8f1ff; --dim:#8ba6cf;
+           --in:#10294d; --in-ink:#e8f1ff; --me1:#4d9fff; --me2:#8a66ff;
+           --accent:#6d9bff; --warn:#ff7d8a;
+           --ds:#6d9bff; --ds2:#4d6bfe; --ds-l:#9cc0ff; --bubble-border:#6d9bff;
+           --glass:rgba(6,23,46,.55);
+           --bg-top:#04162e; --bg-bottom:#0a2440; --bg-glow:rgba(77,107,254,.28);
+           --bub-bg:rgba(140,190,255,.10); --bub-line:rgba(140,190,255,.18);
+           --ring:rgba(109,155,255,.3); --shadow:0 16px 44px rgba(0,0,0,.5); }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(1100px 520px at 82% -8%, var(--bg-glow), transparent 62%),
+      linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    color:var(--ink);
+    font:14px/1.6 -apple-system,"PingFang SC",system-ui,sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+
+  /* 背景里的气泡 */
+  .bg{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+  .bg i{
+    position:absolute; bottom:-36px; border-radius:50%;
+    background:var(--bub-bg); border:2px solid var(--bub-line);
+    animation:float linear infinite; animation-duration:16s;
+  }
+  @keyframes float{to{transform:translateY(-112vh)}}
+
+  /* ---------- 顶部 ---------- */
+  header{
+    position:relative; z-index:1; display:flex; align-items:center; justify-content:center;
+    padding:0 14px; height:52px; border-bottom:1px solid var(--line); flex:none;
+    background:var(--glass); backdrop-filter:saturate(150%) blur(14px); -webkit-backdrop-filter:saturate(150%) blur(14px);
+  }
+  body.native header{padding-left:80px; padding-top:env(safe-area-inset-top); height:calc(52px + env(safe-area-inset-top))}
+  header .who{position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:9px}
+  header .who-txt{display:flex; flex-direction:column; line-height:1.25; text-align:left}
+  header .name{font-weight:700; font-size:15px; letter-spacing:.2px}
+  .status{display:flex; align-items:center; gap:5px; font-size:11.5px; color:var(--dim)}
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--dim); flex:none}
+  .dot.on{background:#3ddc84}
+  .dot.err{background:var(--warn)}
+  header #btnNew{
+    position:absolute; right:14px; top:50%; transform:translateY(-50%);
+    display:inline-flex; align-items:center; gap:5px; background:none; border:none; color:var(--accent);
+    font-size:13px; font-weight:700; cursor:pointer; padding:6px 8px;
+  }
+  header #btnNew:hover{opacity:.75}
+
+  /* ---------- 消息区 ---------- */
+  #log{position:relative; z-index:1; flex:1; overflow-y:auto; padding:16px 14px 22px; display:flex; flex-direction:column; scroll-behavior:smooth}
+  #log::-webkit-scrollbar{width:0}
+
+  #empty{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--dim); text-align:center; animation:rise .4s ease both}
+  #empty .title{font-size:17px; font-weight:700; color:var(--ink)}
+  #empty .sub{font-size:13.5px}
+  #empty.hidden{display:none}
+
+  .row{display:flex; margin:0 0 10px; animation:rise .22s ease both}
+  .row.grouped{margin-bottom:2px}
+  .row.me{justify-content:flex-end}
+  .msg{display:flex; gap:7px; max-width:80%; align-items:flex-end}
+  .row.me .msg{flex-direction:row-reverse}
+  @keyframes rise{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+
+  .avatar{
+    width:27px; height:27px; border-radius:50%; flex:none; margin-bottom:1px;
+    background:#fff; border:1.5px solid var(--ds-l);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+    box-shadow:0 2px 6px rgba(77,107,254,.18);
+  }
+  .avatar svg{width:96%; height:96%}
+  .avatar.sm{width:33px; height:33px; margin:0}
+  .avatar.lg{width:72px; height:72px; box-shadow:0 8px 24px rgba(77,107,254,.28)}
+
+  .bubble{
+    background:var(--in); color:var(--in-ink); padding:10px 14px; border-radius:20px;
+    border-bottom-left-radius:8px; position:relative; min-width:0; isolation:isolate;
+    box-shadow:0 3px 10px rgba(60,90,160,.12);
+  }
+  .row.her .bubble{
+    border:2px solid var(--bubble-border);
+    box-shadow:0 4px 0 rgba(43,91,217,.16), 0 10px 22px rgba(77,107,254,.16);
+  }
+  .row.her .tail{
+    position:absolute; left:-13px; bottom:5px; width:16px; height:13px;
+    color:var(--ds); z-index:-1; pointer-events:none;
+  }
+  .row.me .bubble{
+    background:linear-gradient(135deg, var(--me1), var(--me2)); color:#fff;
+    border-radius:20px; border-bottom-right-radius:8px;
+    box-shadow:0 4px 0 rgba(138,102,255,.22), 0 10px 22px rgba(138,102,255,.20);
+  }
+  .txt{white-space:pre-wrap; word-break:break-word; font-size:14.5px; line-height:1.5}
+  .meta{font-size:10px; color:var(--dim); margin-top:3px; text-align:right; opacity:.85; user-select:none}
+  .row.me .meta{color:rgba(255,255,255,.75)}
+
+  .dots{display:none; align-items:center; gap:4px; padding:5px 2px}
+  .bubble.typing .dots{display:flex}
+  .bubble.typing .txt{display:none}
+  .dots i{width:6px; height:6px; border-radius:50%; background:var(--ds-l); animation:bounce 1.4s infinite}
+  .dots i:nth-child(2){animation-delay:.2s}
+  .dots i:nth-child(3){animation-delay:.4s}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0); opacity:.4} 30%{transform:translateY(-4px); opacity:1}}
+
+  .sys{align-self:center; color:var(--dim); font-size:11.5px; margin:6px 0; text-align:center}
+  .time{align-self:center; color:var(--dim); font-size:11px; margin:10px 0 4px; opacity:.9}
+
+  /* ---------- 底部输入 ---------- */
+  footer{
+    position:relative; z-index:1; border-top:1px solid var(--line); flex:none; padding:8px 10px;
+    background:var(--glass); backdrop-filter:saturate(150%) blur(14px); -webkit-backdrop-filter:saturate(150%) blur(14px);
+  }
+  body.native footer{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .box{display:flex; align-items:center; gap:8px}
+  .inputwrap{
+    flex:1; display:flex; align-items:flex-end; background:var(--in); border:1.5px solid var(--line);
+    border-radius:24px; transition:border-color .15s, box-shadow .15s; overflow:hidden;
+    box-shadow:0 2px 8px rgba(60,90,160,.10);
+  }
+  .inputwrap:focus-within{border-color:var(--accent); box-shadow:0 0 0 3px var(--ring)}
+  .inputwrap textarea{
+    flex:1; resize:none; border:none; background:transparent; color:var(--ink); padding:10px 15px;
+    font:inherit; max-height:120px; min-height:22px; outline:none;
+  }
+  .send{
+    width:32px; height:32px; border:none; border-radius:50%; flex:none;
+    background:linear-gradient(135deg, var(--me1), var(--me2)); color:#fff;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    margin:4px 4px 4px 2px; transition:opacity .15s, transform .15s;
+    box-shadow:0 3px 8px rgba(77,107,254,.35);
+  }
+  .send:not(:disabled):hover{transform:scale(1.08)}
+  .send:disabled{opacity:.3; cursor:default; box-shadow:none}
+  .send.wide{width:100%; height:46px; border-radius:14px; font-size:15px; font-weight:700; margin:0}
+  .mini{
+    display:none; width:40px; height:40px; border-radius:50%; border:1.5px solid var(--line); background:var(--bg);
+    color:var(--dim); font-size:15px; cursor:pointer; flex:none;
+  }
+  .mini:hover{color:var(--ink)}
+  body.native #btnNew{display:none}
+  body.native #btnNew2{display:flex; align-items:center; justify-content:center}
+
+  /* ---------- 配对页 ---------- */
+  #pair{position:relative; z-index:1; display:none; flex:1; align-items:center; justify-content:center; padding:24px; overflow:auto}
+  body.pairing #log, body.pairing footer{display:none}
+  #pair .card{
+    width:100%; max-width:420px; background:var(--bg2); border:1.5px solid var(--line); border-radius:22px;
+    padding:30px 24px; display:flex; flex-direction:column; gap:14px; text-align:center; box-shadow:var(--shadow);
+  }
+  #pair .card .avatar{align-self:center; margin-bottom:2px}
+  #pair h1{font-size:17px; margin:0}
+  #pair p{color:var(--dim); font-size:13px; margin:0; line-height:1.65}
+  #pair textarea{
+    min-height:96px; font-family:ui-monospace,Menlo,monospace; font-size:12px; border:1.5px solid var(--line);
+    border-radius:14px; background:var(--in); color:var(--ink); padding:10px 12px; resize:none; outline:none; line-height:1.5;
+  }
+  #pair textarea:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--ring)}
+  #pair .err{color:var(--warn); font-size:12px; min-height:16px; text-align:left}
+  .ghost{
+    background:none; border:1.5px solid var(--line); color:var(--dim); border-radius:12px;
+    padding:9px 12px; font-size:13px; cursor:pointer;
+  }
+  .ghost:hover{color:var(--ink)}
+
+  /* ---- 插件模式：Electron 窗口拖动 ---- */
+  body.plugin header{-webkit-app-region:drag}
+  body.plugin header button{-webkit-app-region:no-drag}
+  body.plugin #log, body.plugin footer{-webkit-app-region:no-drag}
+  body.plugin header{padding-left:80px}
+  </style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <i style="left:7%;  width:26px; height:26px; animation-delay:0s"></i>
+  <i style="left:18%; width:14px; height:14px; animation-delay:1.4s"></i>
+  <i style="left:32%; width:20px; height:20px; animation-delay:2.2s"></i>
+  <i style="left:47%; width:11px; height:11px; animation-delay:.7s"></i>
+  <i style="left:60%; width:24px; height:24px; animation-delay:1.9s"></i>
+  <i style="left:74%; width:16px; height:16px; animation-delay:2.8s"></i>
+  <i style="left:88%; width:22px; height:22px; animation-delay:3.4s"></i>
+</div>
+
+<header>
+  <div class="who">
+    <div class="avatar sm">
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M25 7c-1.3 2-3.6 2.9-5.6 3.4M25 4.2c-.7 2.5-3 3.5-4.9 4M25 7c1.3 2 3.6 2.9 5.6 3.4" stroke="#8fb8ff" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+        <path d="M35 26.5c4.6-2.6 8.8-3.2 11.5-2.6-2.5 2-4.5 4-5.3 5.5 1.4 1.6 3.2 2.8 5.3 4.5-3.9-.6-8.2-.2-11.7 1.6z" fill="#4d6bfe"/>
+        <path d="M6 29c0-7.6 5.7-13.2 12.8-13.2 6.3 0 11.4 3.5 14.2 8.4 1.5 2.7.8 5.9-1.6 8L18 34.4C11 35 6 32.9 6 29z" fill="#4d6bfe"/>
+        <path d="M10.5 33.5c3.7 2.5 10.3 2.5 14.2.8-3.3 2.1-10.3 2.5-14.2-.8z" fill="#b9d2ff"/>
+        <ellipse cx="20" cy="31.5" rx="5" ry="2.5" fill="#3b5cf0" transform="rotate(-24 20 31.5)"/>
+        <circle cx="12.7" cy="24" r="3" fill="#fff"/>
+        <circle cx="13.6" cy="24.3" r="1.6" fill="#16233f"/>
+        <circle cx="14.3" cy="23.7" r=".6" fill="#fff"/>
+        <path d="M8 28c1.8 1.8 4.6 2 6.6 1.2" stroke="#16233f" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+        <circle cx="19" cy="26.8" r="2" fill="#ff9db6" opacity=".9"/>
+      </svg>
+    </div>
+    <div class="who-txt">
+      <span class="name">DSH Chat</span>
+      <span class="status"><span class="dot" id="dot"></span><span id="statusText">连接中…</span></span>
+    </div>
+  </div>
+  <button id="btnNew" title="新会话">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    新会话
+  </button>
+</header>
+
+<main id="log">
+  <div id="empty">
+    <div class="avatar lg">
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M25 7c-1.3 2-3.6 2.9-5.6 3.4M25 4.2c-.7 2.5-3 3.5-4.9 4M25 7c1.3 2 3.6 2.9 5.6 3.4" stroke="#8fb8ff" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+        <path d="M35 26.5c4.6-2.6 8.8-3.2 11.5-2.6-2.5 2-4.5 4-5.3 5.5 1.4 1.6 3.2 2.8 5.3 4.5-3.9-.6-8.2-.2-11.7 1.6z" fill="#4d6bfe"/>
+        <path d="M6 29c0-7.6 5.7-13.2 12.8-13.2 6.3 0 11.4 3.5 14.2 8.4 1.5 2.7.8 5.9-1.6 8L18 34.4C11 35 6 32.9 6 29z" fill="#4d6bfe"/>
+        <path d="M10.5 33.5c3.7 2.5 10.3 2.5 14.2.8-3.3 2.1-10.3 2.5-14.2-.8z" fill="#b9d2ff"/>
+        <ellipse cx="20" cy="31.5" rx="5" ry="2.5" fill="#3b5cf0" transform="rotate(-24 20 31.5)"/>
+        <circle cx="12.7" cy="24" r="3" fill="#fff"/>
+        <circle cx="13.6" cy="24.3" r="1.6" fill="#16233f"/>
+        <circle cx="14.3" cy="23.7" r=".6" fill="#fff"/>
+        <path d="M8 28c1.8 1.8 4.6 2 6.6 1.2" stroke="#16233f" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+        <circle cx="19" cy="26.8" r="2" fill="#ff9db6" opacity=".9"/>
+      </svg>
+    </div>
+    <div class="title">DSH Chat</div>
+    <div class="sub">说点什么开始吧 🐋</div>
+  </div>
+</main>
+
+<footer>
+  <div class="box">
+    <button id="btnNew2" class="mini" title="新会话">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <div class="inputwrap">
+      <textarea id="input" rows="1" placeholder="说点什么…"></textarea>
+      <button class="send" id="send" disabled aria-label="发送">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
+      </button>
+    </div>
+  </div>
+</footer>
+
+<section id="pair">
+  <div class="card">
+    <div class="avatar lg">
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M25 7c-1.3 2-3.6 2.9-5.6 3.4M25 4.2c-.7 2.5-3 3.5-4.9 4M25 7c1.3 2 3.6 2.9 5.6 3.4" stroke="#8fb8ff" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+        <path d="M35 26.5c4.6-2.6 8.8-3.2 11.5-2.6-2.5 2-4.5 4-5.3 5.5 1.4 1.6 3.2 2.8 5.3 4.5-3.9-.6-8.2-.2-11.7 1.6z" fill="#4d6bfe"/>
+        <path d="M6 29c0-7.6 5.7-13.2 12.8-13.2 6.3 0 11.4 3.5 14.2 8.4 1.5 2.7.8 5.9-1.6 8L18 34.4C11 35 6 32.9 6 29z" fill="#4d6bfe"/>
+        <path d="M10.5 33.5c3.7 2.5 10.3 2.5 14.2.8-3.3 2.1-10.3 2.5-14.2-.8z" fill="#b9d2ff"/>
+        <ellipse cx="20" cy="31.5" rx="5" ry="2.5" fill="#3b5cf0" transform="rotate(-24 20 31.5)"/>
+        <circle cx="12.7" cy="24" r="3" fill="#fff"/>
+        <circle cx="13.6" cy="24.3" r="1.6" fill="#16233f"/>
+        <circle cx="14.3" cy="23.7" r=".6" fill="#fff"/>
+        <path d="M8 28c1.8 1.8 4.6 2 6.6 1.2" stroke="#16233f" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+        <circle cx="19" cy="26.8" r="2" fill="#ff9db6" opacity=".9"/>
+      </svg>
+    </div>
+    <h1>先配对一次</h1>
+    <p>把 DSH 里生成的配对字符串粘进来（移动设备 → 生成配对二维码，那一长串）。</p>
+    <textarea id="pairCode" placeholder="eyJ2ZXJzaW9uIjoyLCJwdWJsaWNVcmwiOi…"></textarea>
+    <div class="err" id="pairErr"></div>
+    <button class="send wide" id="btnPair">配对</button>
+    <button class="ghost" id="btnPreview">先看看界面（示例对话）</button>
+  </div>
+</section>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const logEl = $("#log"), inputEl = $("#input"), sendEl = $("#send"), dotEl = $("#dot");
+const statusTextEl = $("#statusText"), emptyEl = $("#empty");
+const pairEl = $("#pair"), pairCodeEl = $("#pairCode"), pairErrEl = $("#pairErr");
+
+let ws = null, sessionId = null, streaming = null, lastMsgTime = 0, lastWho = null;
+const NATIVE = false;
+const PLUGIN = true;
+const TOKEN = new URLSearchParams(location.search).get("t") || "";
+let es = null;
+let everConnected = false;
+function toNative(msg){ try { window.webkit.messageHandlers.dsh.postMessage(msg); } catch(e){} }
+
+function b64urlDecode(str){
+  str = str.trim().replace(/-/g, "+").replace(/_/g, "/");
+  while (str.length % 4) str += "=";
+  return JSON.parse(decodeURIComponent(escape(atob(str))));
+}
+
+function store(){ return JSON.parse(localStorage.getItem("dshChat") || "{}"); }
+function save(o){ localStorage.setItem("dshChat", JSON.stringify(Object.assign(store(), o))); }
+
+function fmtTime(d){ return d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); }
+function scrollEnd(){ logEl.scrollTop = logEl.scrollHeight; }
+
+function setStatus(cls){
+  dotEl.className = "dot" + (cls ? " " + cls : "");
+  statusTextEl.textContent = cls === "on" ? "在线" : cls === "err" ? "已断开" : "连接中…";
+}
+
+function hideEmpty(){ emptyEl.classList.add("hidden"); }
+
+const WHALE = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M25 7c-1.3 2-3.6 2.9-5.6 3.4M25 4.2c-.7 2.5-3 3.5-4.9 4M25 7c1.3 2 3.6 2.9 5.6 3.4" stroke="#8fb8ff" stroke-width="2.1" stroke-linecap="round" fill="none"/><path d="M35 26.5c4.6-2.6 8.8-3.2 11.5-2.6-2.5 2-4.5 4-5.3 5.5 1.4 1.6 3.2 2.8 5.3 4.5-3.9-.6-8.2-.2-11.7 1.6z" fill="#4d6bfe"/><path d="M6 29c0-7.6 5.7-13.2 12.8-13.2 6.3 0 11.4 3.5 14.2 8.4 1.5 2.7.8 5.9-1.6 8L18 34.4C11 35 6 32.9 6 29z" fill="#4d6bfe"/><path d="M10.5 33.5c3.7 2.5 10.3 2.5 14.2.8-3.3 2.1-10.3 2.5-14.2-.8z" fill="#b9d2ff"/><ellipse cx="20" cy="31.5" rx="5" ry="2.5" fill="#3b5cf0" transform="rotate(-24 20 31.5)"/><circle cx="12.7" cy="24" r="3" fill="#fff"/><circle cx="13.6" cy="24.3" r="1.6" fill="#16233f"/><circle cx="14.3" cy="23.7" r=".6" fill="#fff"/><path d="M8 28c1.8 1.8 4.6 2 6.6 1.2" stroke="#16233f" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="19" cy="26.8" r="2" fill="#ff9db6" opacity=".9"/></svg>';
+
+function makeAvatar(){
+  const a = document.createElement("div");
+  a.className = "avatar";
+  a.innerHTML = WHALE;
+  return a;
+}
+
+/* 鲸鱼尾鳍，作为气泡的尾巴 */
+function makeTail(){
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 20 16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("tail");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", "M20 5 C13 3 6 2 1 1 C3 4 6 7 9 8 C6 9 3 12 1 15 C6 14 13 12 20 11 Z");
+  p.setAttribute("fill", "currentColor");
+  svg.appendChild(p);
+  return svg;
+}
+
+function maybeDivider(){
+  const now = Date.now();
+  if (lastMsgTime && now - lastMsgTime > 5 * 60 * 1000){
+    const d = document.createElement("div");
+    d.className = "time";
+    d.textContent = fmtTime(new Date(now));
+    logEl.appendChild(d);
+    lastWho = null;
+  }
+  lastMsgTime = now;
+}
+
+/* 返回气泡内文字节点；挂 _bubble / _meta 供流式更新 */
+function addRow(who, text, opts){
+  opts = opts || {};
+  maybeDivider();
+  const row = document.createElement("div");
+  row.className = "row " + who;
+  if (lastWho === who) row.classList.add("grouped");
+  lastWho = who;
+
+  const wrap = document.createElement("div");
+  wrap.className = "msg";
+  if (who === "her") wrap.appendChild(makeAvatar());
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  if (who === "her") bubble.appendChild(makeTail());
+  const txt = document.createElement("div");
+  txt.className = "txt";
+  txt.textContent = text || "";
+  const dots = document.createElement("div");
+  dots.className = "dots";
+  dots.innerHTML = "<i></i><i></i><i></i>";
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = opts.time || "";
+  bubble.append(txt, dots, meta);
+
+  wrap.appendChild(bubble);
+  row.appendChild(wrap);
+  logEl.appendChild(row);
+  hideEmpty();
+  scrollEnd();
+
+  txt._bubble = bubble;
+  txt._meta = meta;
+  return txt;
+}
+
+function showTyping(){
+  if (streaming) return;
+  const txt = addRow("her", "");
+  txt._bubble.classList.add("typing");
+  streaming = txt;
+}
+
+function connect(publicUrl, authProto){
+  setStatus("");
+  const protos = ["dsh-mobile-v1"];
+  if (authProto) protos.push(authProto);
+  const deviceId = store().deviceId;
+  if (deviceId) protos.push("dsh-device." + deviceId);
+
+  ws = new WebSocket(publicUrl, protos);
+
+  ws.onopen = () => { setStatus("on"); };
+  ws.onclose = (e) => {
+    setStatus("err");
+    if (e.code === 4003 || e.code === 4004) addSys("连接已断开，请重新配对");
+  };
+  ws.onerror = () => setStatus("err");
+
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    handleFrame(m);
+  };
+}
+
+function handleFrame(m){
+    const t = m.type || m.kind;
+
+    if (t === "paired"){ save({token: m.token}); addSys("配对成功"); ws.send(JSON.stringify({type:"hello"})); return; }
+    if (t === "hello"){ addSys("已连接"); return; }
+    if (t === "sent"){ sessionId = m.sessionId || sessionId; save({sessionId}); return; }
+    if (t === "error"){ addSys("错误：" + (m.message || m.code || "未知")); return; }
+    if (t === "session"){ sessionId = m.sessionId || null; return; }
+    if (t === "stream" && m.frame){
+      const f = m.frame;
+      if (f.type !== "chunk" || !f.chunk) return;
+      const c = f.chunk;
+      if (c.type === "block-start" && c.blockType === "text"){
+        if (!streaming) streaming = addRow("her", "");
+        streaming._bubble.classList.remove("typing");
+      } else if (c.type === "text-delta" && typeof c.text === "string"){
+        if (!streaming) streaming = addRow("her", "");
+        streaming._bubble.classList.remove("typing");
+        streaming.textContent += c.text;
+        scrollEnd();
+      }
+      return;
+    }
+
+    if (t === "event" && m.event){
+      const e = m.event;
+      if (e.type === "assistant/message"){
+        let tx = e.text;
+        if (typeof tx !== "string"){
+          const blocks = e?.data?.message?.content;
+          if (Array.isArray(blocks)) tx = blocks.filter(b => b.type === "text").map(b => b.text || "").join("");
+        }
+        if (typeof tx === "string" && tx.length){
+          if (!streaming) streaming = addRow("her", "");
+          streaming._bubble.classList.remove("typing");
+          streaming.textContent = tx;
+          scrollEnd();
+        }
+      }
+      if (e.type === "assistant/delta" && typeof e.text === "string"){
+        if (!streaming) streaming = addRow("her", "");
+        streaming._bubble.classList.remove("typing");
+        streaming.textContent += e.text;
+        scrollEnd();
+      }
+      if (e.type === "turn/end" || e.type === "assistant/done"){
+        if (streaming){
+          streaming._bubble.classList.remove("typing");
+          streaming._meta.textContent = fmtTime(new Date());
+          streaming = null;
+        }
+        sendEl.disabled = false;
+      }
+    }
+}
+
+window.dshFromNative = (json) => { try { handleFrame(JSON.parse(json)); } catch(e){ console.error(e); } };
+window.dshNativeState = (state) => {
+  if (state === "open") { everConnected = true; hidePair(); }
+  setStatus(state === "open" ? "on" : state === "error" ? "err" : "");
+};
+
+function addSys(text){
+  const d = document.createElement("div");
+  d.className = "sys";
+  d.textContent = text;
+  logEl.appendChild(d);
+  hideEmpty();
+  scrollEnd();
+  lastWho = null;
+}
+
+function showPair(msg){
+  document.body.classList.add("pairing");
+  pairEl.style.display = "flex";
+  if (msg) pairErrEl.textContent = msg;
+}
+function hidePair(){
+  document.body.classList.remove("pairing");
+  pairEl.style.display = "none";
+}
+
+/* 示例对话，用于预览界面 */
+function preview(){
+  hidePair();
+  setStatus("on");
+  const today = document.createElement("div");
+  today.className = "time";
+  today.textContent = "今天";
+  logEl.appendChild(today);
+  addRow("me", "嗨，最近怎么样？", {time:"14:02"});
+  addRow("her", "还不错！刚看完一本讲设计系统的书，讲得挺有意思的。", {time:"14:02"});
+  addRow("her", "你呢，今天在忙什么？", {time:"14:03"});
+  addRow("me", "在改一个聊天窗口的样式，想做成卡通海洋风～", {time:"14:04"});
+  addRow("her", "听起来不错，双气泡 + 鲸鱼尾巴，很可爱。", {time:"14:04"});
+}
+
+$("#btnPreview").onclick = preview;
+
+/* 首次配对 */
+$("#btnPair").onclick = () => {
+  const raw = pairCodeEl.value.trim();
+  if (NATIVE){ hidePair(); addSys("正在配对…"); toNative({cmd:"pair", code: raw}); return; }
+  if (!raw) return;
+  let payload;
+  try { payload = b64urlDecode(raw); } catch { pairErrEl.textContent = "这一串解析不了，确认没复制漏"; return; }
+  const deviceId = store().deviceId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+  save({deviceId, publicUrl: payload.publicUrl});
+  hidePair();
+  connect(payload.publicUrl, "dsh-pair." + payload.pairingCode);
+};
+
+/* 插件模式连接：SSE 收事件，POST 发消息 */
+function pluginBoot(){
+  document.body.classList.add("plugin");
+  hidePair();
+  setStatus("");
+  es = new EventSource("/dsh-chat/events?t=" + encodeURIComponent(TOKEN));
+  es.onopen = () => setStatus("on");
+  es.onerror = () => setStatus("err");
+  es.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    handleFrame(m);
+  };
+}
+
+/* 自动连接 */
+(function boot(){
+  if (PLUGIN){ pluginBoot(); return; }
+  if (NATIVE){
+    toNative({cmd:"boot"});
+    setTimeout(() => { if (!everConnected) showPair(); }, 2200);
+    return;
+  }
+  if (/[?&]preview/.test(location.search)){ preview(); return; }
+  const s = store();
+  if (s.token && s.publicUrl){
+    connect(s.publicUrl, "dsh-auth." + s.token);
+  } else {
+    showPair();
+  }
+})();
+
+/* 发送 */
+function toSend(){
+  const text = inputEl.value.trim();
+  if (!text) return;
+  if (PLUGIN){
+    addRow("me", text, {time: fmtTime(new Date())});
+    inputEl.value = ""; inputEl.style.height = "auto"; sendEl.disabled = true;
+    showTyping();
+    fetch("/dsh-chat/send?t=" + encodeURIComponent(TOKEN), {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({text})
+    }).then(r => r.json()).then(j => {
+      if (j.sessionId) sessionId = j.sessionId;
+      if (j.error) addSys("发送失败：" + j.error);
+    }).catch(e => addSys("发送失败：" + e.message));
+    return;
+  }
+  if (NATIVE){
+    addRow("me", text, {time: fmtTime(new Date())});
+    toNative({cmd:"send", text, sessionId});
+    inputEl.value = ""; inputEl.style.height = "auto"; sendEl.disabled = true;
+    showTyping();
+    return;
+  }
+  if (!ws || ws.readyState !== 1) return;
+  addRow("me", text, {time: fmtTime(new Date())});
+  const frame = { type:"message", text };
+  if (sessionId) frame.sessionId = sessionId;
+  ws.send(JSON.stringify(frame));
+  inputEl.value = "";
+  inputEl.style.height = "auto";
+  sendEl.disabled = true;
+  showTyping();
+}
+sendEl.onclick = toSend;
+inputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); toSend(); }
+});
+inputEl.addEventListener("input", () => {
+  inputEl.style.height = "auto";
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + "px";
+  sendEl.disabled = !inputEl.value.trim();
+});
+
+$("#btnNew2").onclick = $("#btnNew").onclick;
+$("#btnNew").onclick = () => {
+  sessionId = null; save({sessionId:null});
+  if (PLUGIN) fetch("/dsh-chat/new?t=" + encodeURIComponent(TOKEN), { method: "POST" }).catch(()=>{});
+  logEl.innerHTML = "";
+  logEl.appendChild(emptyEl);
+  emptyEl.classList.remove("hidden");
+  streaming = null; lastMsgTime = 0; lastWho = null;
+  if (NATIVE) toNative({cmd:"newSession"});
+};
+</script>
+</body>
+</html>

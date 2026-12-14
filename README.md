@@ -1,104 +1,82 @@
-# DSH Desktop Chat
+# DSH Chat Window
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#)
-[![Download](https://img.shields.io/github/v/release/n666c74t98-sketch/dsh-chat?label=download&color=blue)](https://github.com/n666c74t98-sketch/dsh-chat/releases/latest)
 
 ![screenshot](docs/screenshot.png)
 
-一个挂在 macOS 菜单栏上的小聊天窗，用来跟 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的 agent 对话——不用开主窗口。
+给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用的桌面悬浮聊天小窗：**不用开主窗口，⌥Space 呼出，聊完按掉**。
 
-窗口可以自由拖动、置顶悬浮，`⌥Space` 随时呼出。
+仓库里两个版本：
 
+- **`plugin/`（推荐）** —— DSH 插件版。在 DSH 进程里直接建会话、发消息，不用配对，不用第三方网关。
+- **`standalone/`（旧版）** —— 独立 macOS 菜单栏 app（Swift + WKWebView），走 `dsh-plugin-mobile-gateway` 的配对协议。需要那个插件才可用，保留作参考。
 
-## 它是什么
+## 插件版
 
-原生壳（Swift）负责三件事：菜单栏图标、全局热键、WebSocket 连接。
-界面全部是 `Resources/chat.html`，一个自包含页面。
+### 装
 
-**所以改外观只改 HTML，不用重新编译。**
-
-## 协议说明
-
-本客户端实现的是 `dsh-plugin-mobile-gateway` 插件定义的双向 WebSocket 协议（`dsh-mobile-v1`），
-也就是官方移动 App 用的那套。**它不是 DeepSeek Harness 的官方接口**，
-协议可能随插件版本变化，本项目不保证兼容。
-
-配对与鉴权流程：
-
-1. 在 DSH 的「移动设备 → 连接与配对」里生成配对二维码
-2. 复制二维码下面那串（base64），粘进小窗首次启动的输入框
-3. 客户端用它换取长期 device token，之后每次连接带 `Authorization`
-4. token 存在 UserDefaults，重装或撤销后需重新配对
-
-详细帧格式见插件的 `PROTOCOL.md`。
-
-## 下载安装
-
-不打算自己编译的话，去 [Releases](https://github.com/n666c74t98-sketch/dsh-chat/releases/latest) 下载 `DSHChat-x.y.z.zip`，
-解压后拖进「应用程序」。首次打开若被系统拦截，右键 → 打开。
-
-## 构建
-
-需要 macOS 和 Xcode 命令行工具（`xcode-select --install`），不需要 Xcode 本体。
+需要 macOS 和 DSH 桌面版（0.2.3-alpha.2 上测过）。
 
 ```bash
-./build.sh
-open ~/Applications/DSHChat.app
+git clone https://github.com/<you>/dsh-chat.git
 ```
 
-产物是一个不签名的本地 app，第一次运行若被拦，右键 → 打开。
+把插件目录挂进你的 DSH profile（以 `desktop` 为例）：
 
-## 使用
+```bash
+# 1. 软链进 profile 的 node_modules
+ln -s "$PWD/dsh-chat/plugin" ~/.dsh/profiles/desktop/node_modules/dsh-chat-window
 
-- `⌥Space` 呼出／收起
-- Enter 发送，Shift+Enter 换行
-- 标题栏可拖动，拖到哪记到哪
-- 左下「＋」新开一个会话（会断开上下文）
-
-## 可以改的地方
-
-`Sources/main.swift` 顶部有一个 `Config`：
-
-```swift
-enum Config {
-    static let appTitle = "April"          // 窗口显示的名字
-    static let defaultSize = NSSize(...)   // 默认尺寸
-    static let miniHint = "<ui:mini> ..."  // 每条消息附带的隐形提示，置空关闭
-    static let hotKeyModifiers = .option   // 热键修饰键
-}
+# 2. 在 ~/.dsh/profiles/desktop/package.json 的 dsh.profile.bundles 数组里加一项：
+#    "dsh-chat-window"
 ```
 
-`miniHint` 值得说一下：它会被附加在每条消息末尾，让 agent 在小窗里用口语短句回答，
-而不是输出一篇文章。不需要就置成空字符串。
+重启 DSH。小窗默认不弹，按 **⌥Space** 呼出，再按收起。
 
-界面里的名字、头像在 `Resources/chat.html` 里，搜 `April` 就能找到。
+### 用
 
-## 已知限制
+- 按 **⌥Space** 显示 / 隐藏
+- 菜单栏点气泡图标：显示 / 隐藏，右键菜单「退出」
+- 窗口可拖、可缩放，位置会自动记住
+- 「新会话」清空当前对话；不点就一直用同一个会话，重启 DSH 也记得
+- 关窗口只是藏起来，进程留在后台
 
-- **DSH 必须开着**，这个窗口只是另一个输入框，脑子在 DSH 里
-- 小窗与 DSH 主窗口是**两个独立会话**，上下文不互通
-- token 明文存在 UserDefaults，不是 Keychain
+### 改
+
+都可以改，不用动源码的：
+
+在 `cordis.patch.yml` 里给插件加 `config`：
+
+```yaml
+- id: chat-window
+  config:
+    cwd: /path/to/workspace   # 新会话的工作目录，默认家目录
+    agentPreset: standard     # 想用哪个 agent 预设就写哪个（如 april）
+    hint: 用简短口语回答        # 追加在每条消息后面的隐形提示，不写则不发
+```
+
+界面名字、头像在 `plugin/ui/chat.html`，搜 `DSH Chat`。热键是 `runtime/electron-helper/main.js` 里的 `Option+Space`。
+
+### 怎么工作的
+
+- `lib/index.js` 宿主侧：注册 `/dsh-chat` 路由（匿名 + 随机 token 自校验）、用 `sessionController` 建会话发消息、转发 `session/event` 与 `agent/assistant-stream`，并拉起 Electron 小窗
+- `runtime/electron-helper/main.js`：常驻菜单栏的 Electron 窗口，关窗只隐藏
+- `ui/chat.html`：界面，fetch + SSE
+
+数据在 `~/.dsh/chat-window-data/`（会话 id、token、窗口位置）。删除即重置。
+
+### 已知限制
+
 - 只支持 macOS
-- 客户端固定连 `127.0.0.1`，同机使用；不支持把窗口跑在另一台机器上连过来
+- 依赖 DSH 的插件接口，没有官方文档，DSH 升级可能改
+- 会话和 DSH 主界面不互通
+- 小窗默认不自动弹
 
-## 目录
+## 独立版（standalone/）
 
-```
-Sources/main.swift    原生壳：菜单栏、热键、WebSocket
-Resources/chat.html   界面与交互
-build.sh              编译打包
-tools/probe.mjs       命令行探针，用来验证协议是否通
-```
+旧的 macOS 菜单栏 app，Swift + WKWebView，走 mobile gateway 配对协议。装法、构建、协议见 `standalone/` 里的旧说明和 `build.sh`。
 
 ## License
 
-本项目采用 [MIT 许可证](LICENSE)，可自由使用、修改、分发，包括商业用途。
-
-简单说三件事：
-
-- **可以**拿去改、拿去卖、拿去闭源集成
-- **需要**保留版权声明和许可证文本
-- **不承担**任何担保责任
-
-如果这个项目对你有用，点个 Star 就是最好的支持。
+MIT。见 [LICENSE](LICENSE)。
