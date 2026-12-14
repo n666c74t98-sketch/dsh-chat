@@ -7,10 +7,9 @@
 
 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用的桌面悬浮聊天小窗：**不用开主窗口，⌥Space 呼出，聊完按掉**。
 
-仓库里两个版本：
+仓库根目录就是 **DSH 插件版**：在 DSH 进程里直接建会话、发消息，不用配对，不用第三方网关。
 
-- **`plugin/`（推荐）** —— DSH 插件版。在 DSH 进程里直接建会话、发消息，不用配对，不用第三方网关。
-- **`standalone/`（旧版）** —— 独立 macOS 菜单栏 app（Swift + WKWebView），走 `dsh-plugin-mobile-gateway` 的配对协议。需要那个插件才可用，保留作参考。
+`standalone/` 里是旧版：独立 macOS 菜单栏 app（Swift + WKWebView），走 `dsh-plugin-mobile-gateway` 的配对协议，保留作参考。
 
 ## 插件版
 
@@ -19,14 +18,14 @@
 需要 macOS 和 DSH 桌面版（0.2.3-alpha.2 上测过）。
 
 ```bash
-git clone https://github.com/<you>/dsh-chat.git
+git clone https://github.com/n666c74t98-sketch/dsh-chat.git
 ```
 
-把插件目录挂进你的 DSH profile（以 `desktop` 为例）：
+把仓库目录挂进你的 DSH profile（以 `desktop` 为例）：
 
 ```bash
 # 1. 软链进 profile 的 node_modules
-ln -s "$PWD/dsh-chat/plugin" ~/.dsh/profiles/desktop/node_modules/dsh-chat-window
+ln -s "$PWD/dsh-chat" ~/.dsh/profiles/desktop/node_modules/dsh-chat-window
 
 # 2. 在 ~/.dsh/profiles/desktop/package.json 的 dsh.profile.bundles 数组里加一项：
 #    "dsh-chat-window"
@@ -56,7 +55,7 @@ ln -s "$PWD/dsh-chat/plugin" ~/.dsh/profiles/desktop/node_modules/dsh-chat-windo
     hint: 用简短口语回答        # 追加在每条消息后面的隐形提示，不写则不发
 ```
 
-界面名字、头像在 `plugin/ui/chat.html`，搜 `DSH Chat`。热键是 `runtime/electron-helper/main.js` 里的 `Option+Space`。
+界面名字、头像在 `ui/chat.html`，搜 `DSH Chat`。热键是 `runtime/electron-helper/main.js` 里的 `Option+Space`。
 
 ### 怎么工作的
 
