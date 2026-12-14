@@ -1,4 +1,4 @@
-// April 聊天窗 · Electron 小窗（由插件拉起）
+// DSH Chat · Electron 小窗（由插件拉起）
 // 常驻菜单栏，不自动开窗；点托盘图标显示/隐藏。
 const path = require("node:path");
 const fs = require("node:fs");
@@ -20,7 +20,7 @@ function createWindow() {
     height: saved?.height ?? 600,
     ...(Number.isFinite(saved?.x) && Number.isFinite(saved?.y) ? { x: saved.x, y: saved.y } : {}),
     minWidth: 320, minHeight: 360,
-    title: "April",
+    title: "DSH Chat",
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 14, y: 15 },
     backgroundColor: "#e9f0ff",
@@ -60,10 +60,10 @@ app.whenReady().then(() => {
   const icon = nativeImage.createFromPath(iconPath);
   icon.setTemplateImage(true);
   tray = new Tray(icon);
-  tray.setToolTip("April");
+  tray.setToolTip("DSH Chat");
   tray.on("click", toggle);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "显示 / 隐藏 April", click: toggle },
+    { label: "显示 / 隐藏 DSH Chat", click: toggle },
     { type: "separator" },
     { label: "退出", click: () => { app.isQuitting = true; app.quit(); } },
   ]));
